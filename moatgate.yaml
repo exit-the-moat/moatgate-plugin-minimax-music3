@@ -1,6 +1,6 @@
 schema: 1
 id: minimax-music3
-version: 1.0.0
+version: 1.1.0
 display_name: "MiniMax-Music3 (Full Songs)"
 summary: "11B full-song music & vocal generation (32 kHz stereo, up to 5 min) on 1, 2, 3 or 4 p150a"
 modality: music
