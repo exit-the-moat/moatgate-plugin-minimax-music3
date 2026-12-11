@@ -1,7 +1,5 @@
 """Real card runner: bridges Moatgate music generation route to MiniMax-Music3 harness."""
 
-from __future__ import annotations
-
 import os
 import sys
 from pathlib import Path
