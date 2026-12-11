@@ -1,0 +1,94 @@
+schema: 1
+id: minimax-music3
+version: 1.0.0
+display_name: "MiniMax-Music3 (Full Songs)"
+summary: "11B full-song music & vocal generation (32 kHz stereo, up to 5 min) on 1, 2, 3 or 4 p150a"
+modality: music
+api: [POST /v1/audio/music]
+model_names: [minimax-music3]
+runtime:
+  tt_metal: runtime:tt-metal-70222e90-drama3
+  entry: [python, -u, -m, adapter.server]
+  fake_entry: [python, -m, adapter.fake_runner]
+  close_marker: "minimax-music3: device closed|clean close done|MOATGATE_CLOSED"
+  ready_marker: "READY"
+  open_failure:
+    - "Timed out while waiting for active ethernet core"
+  phases:
+    - {match: "cache_build|mm3_convert|bfp8", phase: cache_build}
+    - {match: "(?i)warm", phase: warmup}
+topologies:
+  - name: 1card
+    cards: 1
+    env: {MM3_MODE: 1card}
+    card_dram_gb: unmeasured
+    host_ram_gb: unmeasured
+    cpu_threads: unmeasured
+    max_concurrency: 1
+    queue_depth: 8
+    load_min: {warm: 0.42}
+    load_min_source: "ep6-mm3-4card-2026-12-02.md: ~25 s load per card"
+    reset_after_stop: unclean
+  - name: 2card-pipe
+    cards: 2
+    links: none
+    env: {MM3_MODE: pipe2}
+    card_dram_gb: unmeasured
+    host_ram_gb: unmeasured
+    cpu_threads: unmeasured
+    max_concurrency: 1
+    queue_depth: 8
+    reset_after_stop: unclean
+  - name: 3card-tp2
+    cards: 3
+    links: required
+    env: {MM3_MODE: tp2_pipe, MM3_TP: "2"}
+    card_dram_gb: unmeasured
+    host_ram_gb: unmeasured
+    cpu_threads: unmeasured
+    max_concurrency: 1
+    queue_depth: 8
+    reset_after_stop: unclean
+  - name: 4card-tp3
+    cards: 4
+    links: required
+    env: {MM3_MODE: tp3_pipe, MM3_TP: "3"}
+    card_dram_gb: unmeasured
+    host_ram_gb: unmeasured
+    cpu_threads: unmeasured
+    max_concurrency: 1
+    queue_depth: 8
+    reset_after_stop: unclean
+models:
+  - {repo: MiniMaxAI/MiniMax-Music3, revision: 1b525ccb, local_name: minimax-music3,
+     size_gb: 57.35, licence: "MiniMax-Music3 Community License"}
+licence:
+  spdx: LicenseRef-MiniMax-Music3-Community
+  osi: false
+  attribution: "MiniMax-Music3"
+  ai_disclosure: true
+  summary: "MiniMax-Music3 Community License: commercial use under USD 20M revenue; display 'MiniMax-Music3'."
+  restrictions:
+    - "Commercial use permitted for entities under USD 20M annual revenue"
+    - "Commercial products using this model must display 'MiniMax-Music3'"
+    - "Acceptable Use Policy applies (no military or prohibited uses)"
+fake: true
+requires:
+  plugin_api: 1
+  moatgate: ">=0.1, <0.5"
+  runtime: runtime:tt-metal-70222e90-drama3
+  firmware: ">=19.15.0"
+  tt_kmd: ">=2.11.0"
+  arch: blackhole
+  boards: [p150a]
+build:
+  kind: runtime
+  steps:
+    - "Build tt-metal 70222e90 + the Episode 0 patch in the builder (shared with drama3)"
+permissions:
+  network_at_runtime: false
+  host_ram_gb: unmeasured
+  writes: [cache]
+facts:
+  - {fact: "3-min song: 232.6 s (1c), 165.8 s (2c pipe), 105.6 s (3c TP2), 94.0 s (4c TP3, RTF 0.52)", source: "minimax-music3-port.md & ep6-mm3-4card-2026-12-02.md"}
+  - {fact: "Production batch across 4 x 1 card: 62.1 three-minute songs/h steady", source: "ep6-mm3-4card-2026-12-02.md"}
