@@ -15,6 +15,37 @@ import sys
 from pathlib import Path
 
 
+_SECRET_SUBSTRINGS = (
+    "PASSWORD", "PASSWD", "SECRET", "TOKEN", "API_KEY", "APIKEY",
+    "PRIVATE_KEY", "ACCESS_KEY", "CREDENTIAL", "AUTH", "COOKIE",
+    "OIDC", "JWT", "SIGNING_KEY",
+)
+_SAFE_ENV_EXACT = frozenset({
+    "PATH", "HOME", "USER", "LOGNAME", "LANG", "TERM", "TZ", "SHELL",
+    "TMPDIR", "TEMP", "TMP", "PYTHONPATH", "PYTHONUNBUFFERED",
+    "PYTHONIOENCODING", "PYTHONDONTWRITEBYTECODE", "VIRTUAL_ENV",
+    "LD_LIBRARY_PATH", "ARCH_NAME",
+    "OMP_NUM_THREADS", "OMP_WAIT_POLICY", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+    "HF_HOME", "HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE", "TRANSFORMERS_CACHE",
+    "TORCH_HOME", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE",
+    "SYSTEMROOT", "COMSPEC", "WINDIR",
+})
+_SAFE_ENV_PREFIXES = ("LC_", "XDG_", "TT_", "TTNN_", "MOATGATE_", "MM3_")
+
+
+def _clean_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    env: dict[str, str] = {}
+    for k, v in os.environ.items():
+        ku = k.upper()
+        if any(s in ku for s in _SECRET_SUBSTRINGS):
+            continue
+        if k in _SAFE_ENV_EXACT or ku.startswith(_SAFE_ENV_PREFIXES):
+            env[k] = v
+    if extra:
+        env.update(extra)
+    return env
+
+
 def main() -> int:
     raw_dir = Path(os.environ.get("MOATGATE_RAW_WEIGHTS_DIR", ""))
     out_dir = Path(os.environ.get("MOATGATE_QUANT_OUT_DIR", ""))
@@ -31,15 +62,16 @@ def main() -> int:
     custom_cmd = os.environ.get("MOATGATE_MUSIC3_QUANT_CMD", "").strip()
     if custom_cmd:
         cmd = shlex.split(custom_cmd) + ["--raw-dir", str(raw_dir), "--out-dir", str(out_dir), "--format", qfmt]
-        rc = subprocess.call(cmd)
+        rc = subprocess.call(cmd, env=_clean_env())
         if rc == 0:
             print("MOATGATE_QUANT_PROGRESS 1.00 Local quantization complete", flush=True)
         return rc
 
-    conv_candidates = [
+    conv_candidates: list[Path] = [
         Path(os.environ.get("MM3_CONVERT_SCRIPT", "/opt/minimax-music3/mm3_convert.py")),
-        Path("/mnt/nvme/music3/mm3_convert.py"),
     ]
+    if os.environ.get("MM3_ROOT"):
+        conv_candidates.append(Path(os.environ["MM3_ROOT"]) / "mm3_convert.py")
     conv = next((p for p in conv_candidates if p.is_file()), None)
     if conv is None:
         sys.stderr.write(
@@ -48,7 +80,7 @@ def main() -> int:
         )
         return 3
 
-    env = dict(os.environ)
+    env = _clean_env()
     env.setdefault("MM3_HF_DIR", str(raw_dir))
     env.setdefault("MM3_CACHE_DIR", str(out_dir))
     print(f"MOATGATE_QUANT_PROGRESS 0.15 Running {conv.name} locally -> {out_dir}", flush=True)

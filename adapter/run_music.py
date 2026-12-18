@@ -12,14 +12,49 @@ import tempfile
 from pathlib import Path
 
 
+_SECRET_SUBSTRINGS = (
+    "PASSWORD", "PASSWD", "SECRET", "TOKEN", "API_KEY", "APIKEY",
+    "PRIVATE_KEY", "ACCESS_KEY", "CREDENTIAL", "AUTH", "COOKIE",
+    "OIDC", "JWT", "SIGNING_KEY",
+)
+_SAFE_ENV_EXACT = frozenset({
+    "PATH", "HOME", "USER", "LOGNAME", "LANG", "TERM", "TZ", "SHELL",
+    "TMPDIR", "TEMP", "TMP", "PYTHONPATH", "PYTHONUNBUFFERED",
+    "PYTHONIOENCODING", "PYTHONDONTWRITEBYTECODE", "VIRTUAL_ENV",
+    "LD_LIBRARY_PATH", "ARCH_NAME",
+    "OMP_NUM_THREADS", "OMP_WAIT_POLICY", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+    "HF_HOME", "HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE", "TRANSFORMERS_CACHE",
+    "TORCH_HOME", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE",
+    "SYSTEMROOT", "COMSPEC", "WINDIR",
+})
+_SAFE_ENV_PREFIXES = ("LC_", "XDG_", "TT_", "TTNN_", "MOATGATE_", "MM3_")
+
+
+def _clean_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    env: dict[str, str] = {}
+    for k, v in os.environ.items():
+        ku = k.upper()
+        if any(s in ku for s in _SECRET_SUBSTRINGS):
+            continue
+        if k in _SAFE_ENV_EXACT or ku.startswith(_SAFE_ENV_PREFIXES):
+            env[k] = v
+    if extra:
+        env.update(extra)
+    return env
+
+
 def _resolve_model_dir() -> Path | None:
     for p in os.environ.get("MOATGATE_MODEL_PATHS", "").split(os.pathsep):
         if p and Path(p).is_dir():
             return Path(p)
-    for cand in (
+    cands = [
         Path(os.environ.get("MOATGATE_MODELS_DIR", "/data/models/hf")) / "MiniMaxAI/MiniMax-Music3@main",
-        Path("/mnt/nvme/ep6/mm3/weights"),
-    ):
+    ]
+    for env_key in ("MOATGATE_WEIGHTS_DIR", "MM3_WEIGHTS_DIR"):
+        val = os.environ.get(env_key, "").strip()
+        if val:
+            cands.append(Path(val))
+    for cand in cands:
         if cand.is_dir():
             return cand
     return None
@@ -60,10 +95,11 @@ def main() -> int:
             "caption": caption, "lyrics": lyrics, "duration_s": duration_s, "seed": seed, "output": args.output,
         }), encoding="utf-8")
 
-        env = dict(os.environ)
-        env["TT_VISIBLE_DEVICES"] = cards
-        env["MM3_WEIGHTS_DIR"] = str(model_dir)
-        env["MM3_CACHE_DIR"] = os.environ.get("MOATGATE_CACHE_DIR", str(mm3_root / "ttjit"))
+        env = _clean_env({
+            "TT_VISIBLE_DEVICES": cards,
+            "MM3_WEIGHTS_DIR": str(model_dir),
+            "MM3_CACHE_DIR": os.environ.get("MOATGATE_CACHE_DIR", str(mm3_root / "ttjit")),
+        })
 
         print(f"MOATGATE_PROGRESS 2/4 Generating MiniMax-Music3 audio on cards {cards}", flush=True)
         if in_container:
