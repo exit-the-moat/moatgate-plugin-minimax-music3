@@ -1,8 +1,8 @@
 schema: 1
 id: minimax-music3
-version: 1.1.0
+version: 1.2.0
 display_name: "MiniMax-Music3 (Full Songs)"
-summary: "11B full-song music & vocal generation (32 kHz stereo, up to 5 min) on 1, 2, 3 or 4 p150a"
+summary: "11B full-song music & vocal generation (32 kHz stereo, up to 5 min) on 1, 2, 3 or 4 p150a; user-sourced HF download + local quantization tooling only"
 modality: music
 api: [POST /v1/audio/music]
 model_names: [minimax-music3]
@@ -60,18 +60,28 @@ topologies:
     queue_depth: 8
     reset_after_stop: unclean
 models:
-  - {repo: MiniMaxAI/MiniMax-Music3, revision: 1b525ccb, local_name: minimax-music3,
-     size_gb: 57.35, licence: "MiniMax-Music3 Community License"}
+  - repo: MiniMaxAI/MiniMax-Music3
+    revision: 1b525ccb
+    local_name: minimax-music3
+    size_gb: 57.35
+    licence: "MiniMax-Music3 Community License (User-Sourced HF Download)"
+    quantize:
+      entry: [python, -u, -m, adapter.quantize]
+      label: "Local BFP8 Blackhole weight conversion (mm3_convert)"
+      format: bfp8
+      cache_subdir: mm3_bfp8
+      keep_raw: true
+      notes: "Runs locally on your machine after downloading upstream weights directly from Hugging Face. Moatgate never hosts or redistributes MiniMax weights."
 licence:
   spdx: LicenseRef-MiniMax-Music3-Community
   osi: false
   attribution: "MiniMax-Music3"
   ai_disclosure: true
-  summary: "MiniMax-Music3 Community License: commercial use under USD 20M revenue; display 'MiniMax-Music3'."
+  summary: "MiniMax-Music3 Community License: weights download directly from Hugging Face on your machine; commercial use under USD 20M revenue; display 'MiniMax-Music3'."
   restrictions:
-    - "Commercial use permitted for entities under USD 20M annual revenue"
-    - "Commercial products using this model must display 'MiniMax-Music3'"
-    - "Acceptable Use Policy applies (no military or prohibited uses)"
+    - "Moatgate provides ONLY the local runner and quantization tooling — zero weights (original or quantized) are hosted or redistributed"
+    - "End user is responsible for complying with the MiniMax-Music3 Community License and Acceptable Use Policy before downloading from Hugging Face"
+    - "Commercial use permitted for entities under USD 20M annual revenue; commercial products must display 'MiniMax-Music3'"
 fake: true
 requires:
   plugin_api: 1
