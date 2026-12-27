@@ -1,4 +1,4 @@
-"""Container-aware CLI music generation bridge for MiniMax-Music3 (/opt/ep6/mm3)."""
+"""Container-aware CLI music generation bridge for MiniMax-Music3."""
 
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ def main() -> int:
         sys.stderr.write("MiniMax-Music3 weights not found in MOATGATE_MODEL_PATHS; download & quantize first\n")
         return 3
 
-    mm3_root = Path(os.environ.get("MM3_ROOT", "/opt/ep6/mm3"))
+    mm3_root = Path(os.environ.get("MM3_ROOT", "/opt/minimax-music3"))
     if not mm3_root.is_dir():
         sys.stderr.write(f"MiniMax-Music3 harness not mounted at {mm3_root}\n")
         return 3
