@@ -67,11 +67,14 @@ def main() -> int:
             print("MOATGATE_QUANT_PROGRESS 1.00 Local quantization complete", flush=True)
         return rc
 
+    plugin_dir = Path(__file__).resolve().parent.parent
     conv_candidates: list[Path] = [
-        Path(os.environ.get("MM3_CONVERT_SCRIPT", "/opt/minimax-music3/mm3_convert.py")),
+        Path(os.environ.get("MM3_CONVERT_SCRIPT", str(plugin_dir / "engine" / "model" / "mm3_convert.py"))),
     ]
     if os.environ.get("MM3_ROOT"):
+        conv_candidates.append(Path(os.environ["MM3_ROOT"]) / "model" / "mm3_convert.py")
         conv_candidates.append(Path(os.environ["MM3_ROOT"]) / "mm3_convert.py")
+    conv_candidates.append(plugin_dir / "engine" / "model" / "mm3_convert.py")
     conv = next((p for p in conv_candidates if p.is_file()), None)
     if conv is None:
         sys.stderr.write(

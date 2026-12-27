@@ -83,9 +83,10 @@ def main() -> int:
         sys.stderr.write("MiniMax-Music3 weights not found in MOATGATE_MODEL_PATHS; download & quantize first\n")
         return 3
 
-    mm3_root = Path(os.environ.get("MM3_ROOT", "/opt/minimax-music3"))
+    plugin_dir = Path(__file__).resolve().parent.parent
+    mm3_root = Path(os.environ.get("MM3_ROOT", str(plugin_dir / "engine")))
     if not mm3_root.is_dir():
-        sys.stderr.write(f"MiniMax-Music3 harness not mounted at {mm3_root}\n")
+        sys.stderr.write(f"MiniMax-Music3 harness not found at {mm3_root}\n")
         return 3
 
     with tempfile.TemporaryDirectory(prefix="mg_mm3_") as td:
@@ -95,10 +96,14 @@ def main() -> int:
             "caption": caption, "lyrics": lyrics, "duration_s": duration_s, "seed": seed, "output": args.output,
         }), encoding="utf-8")
 
+        py_parts = [str(mm3_root / "model"), str(mm3_root / "ref"), str(mm3_root)]
+        if os.environ.get("PYTHONPATH"):
+            py_parts.append(os.environ["PYTHONPATH"])
         env = _clean_env({
             "TT_VISIBLE_DEVICES": cards,
             "MM3_WEIGHTS_DIR": str(model_dir),
             "MM3_CACHE_DIR": os.environ.get("MOATGATE_CACHE_DIR", str(mm3_root / "ttjit")),
+            "PYTHONPATH": os.pathsep.join(py_parts),
         })
 
         print(f"MOATGATE_PROGRESS 2/4 Generating MiniMax-Music3 audio on cards {cards}", flush=True)

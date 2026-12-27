@@ -27,7 +27,6 @@ def main() -> None:
         script_candidates=[
             PLUGIN_DIR / "harness" / "gen_music.py",
             PLUGIN_DIR / "adapter" / "run_music.py",
-            Path("/opt/minimax-music3/gen_music.py"),
         ],
         default_out_ext="wav",
         default_mime="audio/wav",
